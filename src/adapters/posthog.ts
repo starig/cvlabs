@@ -1,8 +1,9 @@
 import posthog from 'posthog-js'
+import { getVisitorId } from './analytics'
 import { schema, type Metric } from './events'
 export function start(ready: (send: (event: Metric) => void) => void) {
   const token = import.meta.env.VITE_POSTHOG_TOKEN
-  const distinct_id = crypto.randomUUID()
+  const distinct_id = getVisitorId()
   let sending: Metric | undefined
   posthog.init(token, {
     api_host: 'https://eu.i.posthog.com',

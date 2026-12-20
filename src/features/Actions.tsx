@@ -33,9 +33,13 @@ export function Suggestion({ proposal }: { proposal: Recommendation }) {
     <div className="proposal">
       <b>{proposal.reason}</b>
       {proposal.target === 'jobs' && (
-        <label>
-          Компания
-          <select value={company} onChange={(event) => setCompany(event.target.value)}>
+        <label className="my-3 grid grid-cols-1 gap-2">
+          <span>Компания</span>
+          <select
+            className="w-full min-w-0"
+            value={company}
+            onChange={(event) => setCompany(event.target.value)}
+          >
             <option value="">Выберите место работы</option>
             {current.jobs.map((job, index) => (
               <option key={job.id} value={job.id}>

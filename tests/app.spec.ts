@@ -664,3 +664,42 @@ test('Перетаскивание PDF, имя файла и очистка пр
   await expect(name).toHaveValue('Alex Morgan')
   await expect(file).toBeVisible()
 })
+
+test('Вклад в проект — подсказка, компания и описание на отдельных строках', async ({ page }) => {
+  await page.goto('/')
+  await manual(page, 'Flutter')
+  await page.getByText('Место работы', { exact: true }).click()
+  await page.getByLabel('Компания', { exact: true }).fill('Example Lab')
+  await toComparison(page)
+  await page.getByLabel('Описание вакансии').fill('Responsibilities\nOptimize application performance')
+  await page.getByText('Сравнить', { exact: true }).click()
+  await page.getByText('Адаптировать в редакторе').click()
+  await page.locator('summary').filter({ hasText: 'Оптимизация производительности' }).click()
+  const prompt = page.getByText('Уточните свой вклад в проект.', { exact: true })
+  const block = page.locator('.proposal').filter({ has: prompt })
+  const select = block.getByRole('combobox', { name: 'Компания' })
+  const description = block.getByRole('textbox', { name: 'Что вы сделали?' })
+  await expect(select).toBeVisible()
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 850 })
+    const rows = [
+      prompt,
+      block.getByText('Компания', { exact: true }),
+      select,
+      block.locator('label').filter({ hasText: 'Что вы сделали?' }),
+    ]
+    let bottom = 0
+    for (const row of rows) {
+      const box = (await row.boundingBox())!
+      expect(box.y).toBeGreaterThan(bottom)
+      bottom = box.y + box.height
+    }
+    expect((await select.boundingBox())!.width).toBeCloseTo((await description.boundingBox())!.width, 0)
+  }
+  await select.selectOption({ label: 'Example Lab' })
+  await description.fill('Improved application performance')
+  await block.getByText('Применить').click()
+  await expect(page.getByRole('textbox', { name: 'Достижение' })).toHaveValue(
+    'Improved application performance',
+  )
+})

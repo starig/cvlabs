@@ -1,13 +1,22 @@
+import { z } from 'zod'
 import { schema, type AnalyticsClient, type Metric } from './events'
 export const consentKey = 'resume-tailor:analytics'
-// Remove the persistent identifier used by earlier releases.
-function clearLegacyVisitor() {
+const visitorKey = 'resume-tailor:visitor'
+const visitorId = z.uuidv4()
+
+export function getVisitorId() {
   try {
-    localStorage.removeItem('resume-tailor:visitor')
+    const stored = visitorId.safeParse(localStorage.getItem(visitorKey))
+    if (stored.success) return stored.data
+    const id = crypto.randomUUID()
+    localStorage.setItem(visitorKey, id)
+    return id
   } catch {
-    // Storage can be unavailable even when analytics requests are allowed.
+    // If storage is blocked, keep the ID only for this page load.
+    return crypto.randomUUID()
   }
 }
+
 export function provider(env: Record<string, unknown>) {
   if (env.VITE_VERCEL_ENV !== 'production' || !env.PROD) return 'off'
   if (env.VITE_ANALYTICS_PROVIDER === 'vercel') return 'vercel'
@@ -58,7 +67,6 @@ export class BrowserAnalytics implements AnalyticsClient {
     }
     if (this.queue.length < 60) this.queue.push(parsed.data)
     if (this.frame) return
-    if (mode === 'posthog') clearLegacyVisitor()
     // Separate browsing context keeps the SDK away from the page URL and allows teardown.
     const frame = document.createElement('iframe')
     this.frame = frame
@@ -83,6 +91,10 @@ export class BrowserAnalytics implements AnalyticsClient {
     this.receive = undefined
     this.frame?.remove()
     this.frame = undefined
-    clearLegacyVisitor()
+    try {
+      localStorage.removeItem(visitorKey)
+    } catch {
+      // Storage is unavailable.
+    }
   }
 }

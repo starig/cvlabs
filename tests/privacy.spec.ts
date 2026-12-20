@@ -37,6 +37,7 @@ for (const [index, provider] of ['posthog', 'vercel', 'preview', 'off'].entries(
     if (provider === 'posthog') {
       await expect.poll(() => bodies.join(' ')).toContain('app_opened')
       await expect(page.getByText('Разрешить')).toHaveCount(0)
+      await expect(page.getByText(/posthog/i)).toHaveCount(0)
     } else {
       expect(requests).toEqual([])
       if (provider === 'vercel') await page.getByRole('button', { name: 'Разрешить' }).click()
@@ -73,22 +74,32 @@ for (const [index, provider] of ['posthog', 'vercel', 'preview', 'off'].entries(
     else expect(events).toContain('pageview')
     await page.getByLabel('Настройки').click()
     if (provider === 'posthog') {
-      await expect(page.getByText('Статистика · PostHog EU')).toBeVisible()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await expect(page.getByText(/posthog|Автоматически учитываем действия/i)).toHaveCount(0)
       await expect(page.getByText('Отказаться')).toHaveCount(0)
       const ids = () =>
         bodies.flatMap((body) => JSON.parse(body).batch).map((event) => event.properties.distinct_id)
       const first = ids()[0]
       expect(first).toBeTruthy()
       expect(new Set(ids()).size).toBe(1)
+      const storedId = () => page.evaluate(() => localStorage.getItem('resume-tailor:visitor'))
+      expect(await storedId()).toBe(first)
+      const openings = () =>
+        bodies
+          .flatMap((body) => JSON.parse(body).batch)
+          .filter((event) => event.event === 'app_opened')
+          .map((event) => event.properties.distinct_id)
       await page.reload()
-      await expect.poll(() => ids().at(-1)).not.toBe(first)
-      expect(
-        await page.evaluate(() =>
-          Object.keys(localStorage).filter((key) =>
-            /posthog|resume-tailor:(analytics|visitor)/i.test(key),
-          ),
-        ),
-      ).toEqual([])
+      await expect.poll(openings).toEqual([first, first])
+      await page.getByLabel('Настройки').click()
+      await page.getByText('Удалить все данные').click()
+      await page.getByRole('alertdialog').getByText('Удалить всё').click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(await storedId()).toBeNull()
+      await page.reload()
+      await expect.poll(() => openings().length).toBe(3)
+      expect(openings()[2]).not.toBe(first)
+      expect(await storedId()).toBe(openings()[2])
       return
     }
     await page.getByRole('button', { name: 'Отказаться' }).click()
