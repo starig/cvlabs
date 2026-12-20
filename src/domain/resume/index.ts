@@ -1,3 +1,4 @@
+import { jobDates, type Period } from './period'
 import type { SkillGroup } from './skills'
 export interface Item {
   id: string
@@ -9,6 +10,7 @@ export interface Job {
   companyUrl: string
   position: string
   dates: string
+  period?: Period
   bullets: Item[]
 }
 export interface ResumeDocument {
@@ -25,6 +27,8 @@ export interface ResumeDocument {
   jobs: Job[]
   education: string
   extras: Item[]
+  importedFromPdf?: boolean
+  pdfFileName?: string
   raw: string
 }
 export const empty: ResumeDocument = {
@@ -70,7 +74,7 @@ export function serialize(doc: ResumeDocument) {
     const path = 'jobs.' + job.id + '.'
     add(path + 'company', job.company)
     add(path + 'position', job.position)
-    add(path + 'dates', job.dates)
+    add(path + 'dates', jobDates(job))
     job.bullets.forEach((item) => add(path + item.id, item.text))
   }
   add('education', doc.education)

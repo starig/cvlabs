@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { RootState } from '../app/store'
 const text = z.string().max(100000),
   id = z.string().regex(/^[\w-]+$/)
+const month = z.string().regex(/^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?)?$/)
 const items = z.array(z.strictObject({ id, text }))
 const documentSchema = z
   .strictObject({
@@ -25,11 +26,14 @@ const documentSchema = z
         companyUrl: text.default(''),
         position: text,
         dates: text,
+        period: z.strictObject({ start: month, end: month, current: z.boolean() }).optional(),
         bullets: items,
       }),
     ),
     education: text,
     extras: items,
+    importedFromPdf: z.boolean().optional(),
+    pdfFileName: text.optional(),
     raw: text,
   })
   .transform((doc) =>

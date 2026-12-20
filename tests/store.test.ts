@@ -8,7 +8,7 @@ import { provider } from '../src/adapters/analytics'
 import {
   createAppStore,
   restore,
-  consent,
+  analyticsEnabled,
   text,
   jobText,
   flush,
@@ -29,8 +29,8 @@ it.each(['resume', 'vacancy'])('порядок %s', async (first) => {
       base: analyzeResume(request.base),
       current: analyzeResume(request.current),
     }))
-  store.dispatch(consent(true))
-  store.dispatch(consent(true))
+  store.dispatch(analyticsEnabled(true))
+  store.dispatch(analyticsEnabled(true))
   if (first === 'vacancy') store.dispatch(job)
   store.dispatch(resume)
   store.dispatch(flush('resume'))
@@ -66,7 +66,7 @@ it('восстановление и пример', () => {
     'vacancy',
   ])
   store.dispatch(restore(saved))
-  store.dispatch(consent(true))
+  store.dispatch(analyticsEnabled(true))
   store.dispatch(flush('resume'))
   store.dispatch(flush('vacancy'))
   store.dispatch(example())
@@ -77,7 +77,7 @@ it('игнорирует запоздалый ответ даже если ад�
   const client = new Recorder()
   const queue: ((reports: Reports) => void)[] = []
   const store = createAppStore(client, () => new Promise((resolve) => queue.push(resolve)))
-  store.dispatch(consent(true))
+  store.dispatch(analyticsEnabled(true))
   store.dispatch(job)
   store.dispatch(resume)
   store.dispatch(compare('old'))

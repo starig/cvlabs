@@ -1,4 +1,5 @@
 import { serialize, type ResumeDocument } from '.'
+import { datesProblem } from './period'
 import { linkProblem } from './links'
 export function pdfIssues(doc: ResumeDocument) {
   const messages: string[] = []
@@ -18,5 +19,7 @@ export function pdfIssues(doc: ResumeDocument) {
   if (serialize(doc).resumeText.length > 100000) messages.push('Сократите резюме до 100 000 символов.')
   const link = linkProblem(doc)
   if (link) messages.push(link)
+  const dates = datesProblem(doc)
+  if (dates) messages.push(dates)
   return messages
 }

@@ -28,7 +28,7 @@ export const example = createAction('example')
 export const compare = createAction<string>('compare')
 export const flush = createAction<'resume' | 'vacancy'>('flush')
 export const metric = createAction<{ id: string; event: Metric }>('metric')
-export const consent = createAction<boolean>('consent')
+export const analyticsEnabled = createAction<boolean>('analyticsEnabled')
 export const selectForComparison = createAction<string>('selectForComparison')
 export const adapt = createAction('adapt')
 export const profile = createAction<{
@@ -245,7 +245,7 @@ const preferences = createSlice({
   name: 'preferences',
   initialState: {
     clearing: false,
-    consent: false,
+    analyticsEnabled: false,
     save: false,
     language: 'en' as 'ru' | 'en',
     warning: false,
@@ -274,8 +274,8 @@ const preferences = createSlice({
         state.warning = true
         state.save = false
       })
-      .addCase(consent, (state, action) => {
-        state.consent = action.payload
+      .addCase(analyticsEnabled, (state, action) => {
+        state.analyticsEnabled = action.payload
       }),
 })
 const editor = createSlice({
@@ -459,18 +459,18 @@ export function createAppStore(
         client.stop()
         return
       }
-      if (consent.match(action) && !action.payload) {
+      if (analyticsEnabled.match(action) && !action.payload) {
         client.stop()
         return
       }
-      if (consent.match(action) && !api.getOriginalState().preferences.consent) {
+      if (analyticsEnabled.match(action) && !api.getOriginalState().preferences.analyticsEnabled) {
         flags.resume = !ready(state).resume
         flags.vacancy = !ready(state).vacancy
         flags.together = flags.resume && flags.vacancy
         if (flags.resume) order.add('resume')
         if (flags.vacancy) order.add('vacancy')
       }
-      if (!state.preferences.consent) return
+      if (!state.preferences.analyticsEnabled) return
       if (!opened) {
         opened = true
         send({ name: 'app_opened', props: {} })
@@ -531,7 +531,7 @@ export function createAppStore(
         api.cancelActiveListeners()
         await api.delay(800)
         const state = api.getState()
-        if (state.preferences.consent && !(selectedDocument(state)?.demo ?? state.resume.demo))
+        if (state.preferences.analyticsEnabled && !(selectedDocument(state)?.demo ?? state.resume.demo))
           check(state, field)
       },
     })

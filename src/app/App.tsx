@@ -1,10 +1,9 @@
-import { useConfirmation, ConfirmationProvider } from '../components/ui/confirmation'
+import { ConfirmationProvider } from '../components/ui/confirmation'
 import { useEffect, useState, type MouseEvent } from 'react'
-import { Files, BookOpen, ShieldCheck } from 'lucide-react'
+import { Files, ShieldCheck } from 'lucide-react'
 import { Settings } from '../features/Settings'
 import { EditorPage } from '../features/EditorPage'
 import { ComparisonPage } from '../features/ComparisonPage'
-import { useAppDispatch, useAppSelector, example } from './store'
 
 const name = 'cvlabs'
 function route() {
@@ -19,9 +18,6 @@ export function App() {
 }
 function Workspace() {
   const [path, setPath] = useState(route)
-  const dirty = useAppSelector((state) => state.resume.dirty)
-  const ask = useConfirmation()
-  const dispatch = useAppDispatch()
   useEffect(() => {
     const back = () => setPath(route())
     window.addEventListener('popstate', back)
@@ -58,26 +54,6 @@ function Workspace() {
               Сравнить с вакансией
             </a>
           </div>
-          <button
-            onClick={async () => {
-              if (
-                !dirty ||
-                (await ask({
-                  title: 'Открыть пример?',
-                  description:
-                    'Пример заменит текущий черновик и вакансию. Сохранённые резюме останутся в библиотеке.',
-                  action: 'Открыть пример',
-                  destructive: true,
-                }))
-              ) {
-                dispatch(example())
-                navigate('/')
-              }
-            }}
-          >
-            <BookOpen />
-            Открыть пример
-          </button>
           <Settings />
         </nav>
       </header>

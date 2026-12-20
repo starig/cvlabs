@@ -1,6 +1,6 @@
 import { loadLibrary } from './app/library'
 import { BrowserAnalytics, permission, mode } from './adapters/analytics'
-import { consent } from './app/store'
+import { analyticsEnabled } from './app/store'
 import { storage } from './adapters/storage'
 import { restore, unavailable } from './app/store'
 import { StrictMode } from 'react'
@@ -22,7 +22,8 @@ async function start() {
   } catch {
     store.dispatch(unavailable())
   }
-  if (mode !== 'off' && permission() === 'yes') store.dispatch(consent(true))
+  if (mode === 'posthog' || (mode === 'vercel' && permission() === 'yes'))
+    store.dispatch(analyticsEnabled(true))
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Provider store={store}>

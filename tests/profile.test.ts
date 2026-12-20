@@ -16,7 +16,7 @@ import {
   createAppStore,
   profile,
   changed,
-  consent,
+  analyticsEnabled,
   restart,
   reset,
   reject,
@@ -45,7 +45,7 @@ it('события и изоляция', () => {
   const recorder = new Recorder(),
     store = createAppStore(recorder)
   const doc = parseResume('Skills: BLoC')
-  store.dispatch(consent(true))
+  store.dispatch(analyticsEnabled(true))
   store.dispatch(profile({ doc, source: 'manual' }))
   store.dispatch(jobText({ text: 'State Management', method: 'paste' }))
   const proposal = analyzeResume({ ...serialize(doc), vacancyText: 'State Management' })

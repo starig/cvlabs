@@ -3,6 +3,7 @@ import { FileText, FolderOpen, Plus, Save, Trash2, FileDown } from 'lucide-react
 import { useAppSelector, useAppDispatch, profile, edit, issue, reset } from '../app/store'
 import { saveDocument, removeDocument } from '../app/library'
 import { empty, serialize } from '../domain/resume'
+import { datesProblem } from '../domain/resume/period'
 import { linkProblem } from '../domain/resume/links'
 import { Form } from './Form'
 import { Export } from './Export'
@@ -10,14 +11,12 @@ import { Resume } from './Resume'
 import { Actions } from './Actions'
 import { Report } from './Report'
 
-function Library() {
+function Library({ saveButton }: { saveButton?: React.ReactNode }) {
   const ask = useConfirmation()
   const dispatch = useAppDispatch()
-  const { items, status } = useAppSelector((state) => state.library)
-  const { current, editingId, dirty, demo, session } = useAppSelector((state) => state.resume)
-  const adapting = useAppSelector((state) => state.analysis.active && !state.analysis.selectedId)
+  const items = useAppSelector((state) => state.library.items)
+  const { editingId, dirty, session } = useAppSelector((state) => state.resume)
   const active = items.find((item) => item.id === editingId)
-  const canSave = current.name.trim() && !issue(serialize(current).resumeText) && !linkProblem(current)
   async function open(id: string) {
     if (
       dirty &&
@@ -38,14 +37,6 @@ function Library() {
       ),
     )
     if (!entry) document.querySelector<HTMLInputElement>('.profile-panel input[required]')?.focus()
-  }
-  function save(copy: boolean) {
-    const id = !copy && active ? active.id : crypto.randomUUID()
-    const title = [current.name.trim(), current.role.trim()].filter(Boolean).join(' · ')
-    let label = title
-    for (let index = 2; items.some((item) => item.id !== id && item.label === label); index++)
-      label = title + ' (' + index + ')'
-    dispatch(saveDocument({ id, label, doc: current, demo }))
   }
   return (
     <section className="library">
@@ -100,38 +91,75 @@ function Library() {
         Создать с нуля
       </button>
       <Resume key={session} />
-      <button
-        className="primary w-full"
-        disabled={!canSave || status === 'writing'}
-        onClick={() => save(false)}
-      >
-        <Save />
-        Сохранить резюме
-      </button>
-      {active && (
-        <button
-          className="w-full mt-2"
-          disabled={!canSave || status === 'writing'}
-          onClick={() => save(true)}
-        >
-          Сохранить как копию
-        </button>
-      )}
-      {active && dirty && !adapting && (
-        <button
-          className="w-full mt-2"
-          onClick={async () =>
-            (await ask({
-              title: 'Вернуть сохранённую версию?',
-              description: 'Все правки после последнего сохранения пропадут.',
-              action: 'Вернуть',
-              destructive: true,
-            })) && dispatch(reset())
-          }
-        >
-          Сбросить
-        </button>
-      )}
+      {saveButton}
+    </section>
+  )
+}
+function useResumeSave() {
+  const dispatch = useAppDispatch()
+  const { items, status } = useAppSelector((state) => state.library)
+  const { current, editingId, dirty, demo } = useAppSelector((state) => state.resume)
+  const active = items.find((item) => item.id === editingId)
+  const canSave =
+    current.name.trim() &&
+    !issue(serialize(current).resumeText) &&
+    !linkProblem(current) &&
+    !datesProblem(current)
+  function save(copy: boolean) {
+    const id = !copy && active ? active.id : crypto.randomUUID()
+    const title = [current.name.trim(), current.role.trim()].filter(Boolean).join(' · ')
+    let label = title
+    for (let index = 2; items.some((item) => item.id !== id && item.label === label); index++)
+      label = title + ' (' + index + ')'
+    dispatch(saveDocument({ id, label, doc: current, demo }))
+  }
+  const saveButton = (
+    <button
+      className="primary w-full sm:w-auto"
+      disabled={!canSave || status === 'writing'}
+      onClick={() => save(false)}
+    >
+      <Save />
+      Сохранить резюме
+    </button>
+  )
+  return { saveButton, save, canSave, status, active, dirty }
+}
+function SaveActions({
+  saveButton,
+  save,
+  canSave,
+  status,
+  active,
+  dirty,
+}: ReturnType<typeof useResumeSave>) {
+  const ask = useConfirmation()
+  const dispatch = useAppDispatch()
+  const adapting = useAppSelector((state) => state.analysis.active && !state.analysis.selectedId)
+  return (
+    <div className="mt-6 border-t border-slate-200 pt-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-start">
+        {saveButton}
+        {active && (
+          <button disabled={!canSave || status === 'writing'} onClick={() => save(true)}>
+            Сохранить как копию
+          </button>
+        )}
+        {active && dirty && !adapting && (
+          <button
+            onClick={async () =>
+              (await ask({
+                title: 'Вернуть сохранённую версию?',
+                description: 'Все правки после последнего сохранения пропадут.',
+                action: 'Вернуть',
+                destructive: true,
+              })) && dispatch(reset())
+            }
+          >
+            Сбросить
+          </button>
+        )}
+      </div>
       <p className="mt-2" role="status">
         {status === 'memory'
           ? 'Нет доступа к хранилищу. Изменения доступны только в этой вкладке.'
@@ -143,12 +171,13 @@ function Library() {
                 ? 'Есть несохранённые изменения. После сохранения резюме будет доступно в этом браузере.'
                 : 'Сохранённые резюме доступны в этом браузере для сравнения с вакансиями.'}
       </p>
-    </section>
+    </div>
   )
 }
 export function EditorPage() {
   const dispatch = useAppDispatch()
   const current = useAppSelector((state) => state.resume.current)
+  const saving = useResumeSave()
   const { active, selectedId } = useAppSelector((state) => state.analysis)
   return (
     <>
@@ -164,7 +193,22 @@ export function EditorPage() {
               <Report />
             </section>
           )}
-          <Library />
+          <Library
+            saveButton={
+              current.importedFromPdf && (
+                <div className="grid">
+                  {saving.saveButton}
+                  {saving.status === 'memory' ? (
+                    <p className="mt-2">Изменения доступны только в этой вкладке.</p>
+                  ) : (
+                    saving.active &&
+                    !saving.dirty &&
+                    saving.status !== 'writing' && <p className="mt-2">Сохранено</p>
+                  )}
+                </div>
+              )
+            }
+          />
           <section>
             <h2>
               <i>
@@ -183,6 +227,7 @@ export function EditorPage() {
             Профиль
           </h2>
           <Form doc={current} change={(doc) => dispatch(edit(doc))} />
+          <SaveActions {...saving} />
         </section>
       </div>
     </>

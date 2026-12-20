@@ -1,20 +1,13 @@
 import posthog from 'posthog-js'
-import { visitorKey } from './analytics'
 import { schema, type Metric } from './events'
 export function start(ready: (send: (event: Metric) => void) => void) {
   const token = import.meta.env.VITE_POSTHOG_TOKEN
-  let previous: string | null = null
-  try {
-    previous = localStorage.getItem(visitorKey)
-  } catch {
-    previous = null
-  }
-  const validId = (id: string | null) => id && /^[a-f0-9-]{32,36}$/i.test(id)
+  const distinct_id = crypto.randomUUID()
   let sending: Metric | undefined
   posthog.init(token, {
     api_host: 'https://eu.i.posthog.com',
     persistence: 'memory',
-    bootstrap: validId(previous) ? { distinctID: previous!, isIdentifiedID: false } : {},
+    bootstrap: { distinctID: distinct_id, isIdentifiedID: false },
     opt_out_useragent_filter: import.meta.env.MODE === 'network-test',
     autocapture: false,
     capture_pageview: false,
@@ -37,8 +30,7 @@ export function start(ready: (send: (event: Metric) => void) => void) {
     before_send: (payload) => {
       if (!payload || !sending || payload.event !== sending.name) return null
       const result = schema.safeParse(sending)
-      const distinct_id = posthog.get_distinct_id()
-      if (!validId(distinct_id) || !result.success) return null
+      if (!result.success) return null
       return {
         event: result.data.name,
         properties: { token, distinct_id, $process_person_profile: false, ...result.data.props },
@@ -47,12 +39,6 @@ export function start(ready: (send: (event: Metric) => void) => void) {
       }
     },
   })
-  const visitor = posthog.get_distinct_id()
-  try {
-    if (validId(visitor) && window.frameElement) localStorage.setItem(visitorKey, visitor)
-  } catch {
-    previous = null
-  }
   ready((event) => {
     sending = event
     try {

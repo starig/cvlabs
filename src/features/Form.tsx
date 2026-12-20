@@ -1,3 +1,4 @@
+import { JobDates } from './JobDates'
 import { listEditorValue, editList } from '../domain/resume/skills'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 import { safeHref } from '../domain/resume/links'
@@ -156,6 +157,8 @@ function LinkField({
   )
 }
 export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: ResumeDocument) => void }) {
+  // Older documents had no import flag. Keep existing PDF content editable.
+  const legacyText = !doc.importedFromPdf && doc.raw.trim()
   function field(
     key: 'name' | 'role' | 'contacts' | 'summary' | 'education' | 'raw',
     label: string,
@@ -179,7 +182,7 @@ export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: Resum
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {field('name', 'Имя')}
-        {field('role', 'Целевая роль')}
+        {field('role', 'Желаемая должность')}
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <Field
@@ -312,7 +315,7 @@ export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: Resum
               value={job.position}
               onChange={(position) => set({ ...job, position })}
             />
-            <Field label="Даты" value={job.dates} onChange={(dates) => set({ ...job, dates })} />
+            <JobDates job={job} onChange={(period) => set({ ...job, dates: '', period })} />
             <Items
               label="Достижение"
               items={job.bullets}
@@ -325,10 +328,10 @@ export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: Resum
       {field('education', 'Образование', true)}
       <Items
         label="Дополнительный раздел"
-        items={doc.extras}
-        update={(extras) => change({ ...doc, extras })}
+        items={legacyText ? [...doc.extras, { id: 'legacy-raw', text: doc.raw }] : doc.extras}
+        update={(extras) => change({ ...doc, extras, raw: legacyText ? '' : doc.raw })}
       />
-      {field('raw', 'Неразобранный текст', true)}
+      {doc.importedFromPdf && field('raw', 'Неразобранный текст', true)}
     </div>
   )
 }

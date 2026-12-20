@@ -1,7 +1,8 @@
 import { useConfirmation } from '../components/ui/confirmation'
+import { datesProblem } from '../domain/resume/period'
 import { linkProblem } from '../domain/resume/links'
 import { useRef, useState, useEffect } from 'react'
-import { CloudUpload } from 'lucide-react'
+import { CircleCheck, CloudUpload, X } from 'lucide-react'
 import { Form } from './Form'
 import { empty, serialize, type ResumeDocument } from '../domain/resume'
 import { parseResume } from '../domain/resume/parse'
@@ -9,7 +10,7 @@ import { useAppSelector, useAppDispatch, profile, metric, issue } from '../app/s
 export function Resume() {
   const ask = useConfirmation()
   const dispatch = useAppDispatch()
-  const dirty = useAppSelector((state) => state.resume.dirty)
+  const { dirty, current } = useAppSelector((state) => state.resume)
   const [draft, setDraft] = useState<ResumeDocument>(empty),
     [original, setOriginal] = useState(''),
     [error, setError] = useState(''),
@@ -19,10 +20,10 @@ export function Resume() {
     dialog = useRef<HTMLDialogElement>(null),
     controller = useRef<AbortController | null>(null)
   useEffect(() => () => controller.current?.abort(), [])
-  function show(value: string, blank: number[] = []) {
+  function show(value: string, pdfFileName: string, blank: number[] = []) {
     setOriginal(value)
     setWarning(blank.length ? 'Нет текста на страницах ' + blank.join(', ') : '')
-    setDraft(parseResume(value))
+    setDraft({ ...parseResume(value), importedFromPdf: true, pdfFileName })
     dialog.current?.showModal()
   }
   function cancel() {
@@ -42,7 +43,7 @@ export function Resume() {
       const { readPdf } = await import('../adapters/readPdf')
       const { value, blank } = await readPdf(input, operation.signal)
       if (operation.signal.aborted) return
-      show(value, blank)
+      show(value, input.name, blank)
       dispatch(metric({ id, event: { name: 'resume_pdf_imported', props: {} } }))
     } catch (error) {
       if (operation.signal.aborted) return
@@ -57,7 +58,19 @@ export function Resume() {
       if (!operation.signal.aborted) setBusy(false)
     }
   }
-  const problem = linkProblem(draft) || issue(serialize(draft).resumeText)
+  async function clearUpload() {
+    if (
+      !(await ask({
+        title: 'Убрать файл и очистить резюме?',
+        description: 'Все поля редактора будут очищены. Сохранённые резюме останутся в библиотеке.',
+        action: 'Очистить',
+        destructive: true,
+      }))
+    )
+      return
+    dispatch(profile({ source: 'manual', doc: empty }))
+  }
+  const problem = linkProblem(draft) || datesProblem(draft) || issue(serialize(draft).resumeText)
   return (
     <>
       <input
@@ -87,6 +100,25 @@ export function Resume() {
           До 10 МиБ · до 10 страниц
         </span>
       </button>
+      {current.importedFromPdf && (
+        <div className="mb-3 flex min-w-0 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 py-1.5 pl-3 pr-1.5">
+          <CircleCheck aria-hidden="true" className="shrink-0 text-emerald-700" />
+          <span role="status" className="min-w-0 flex-1 text-sm font-medium text-emerald-900">
+            <span className="sr-only">Загружен файл </span>
+            <bdi>{current.pdfFileName || 'Импортированное резюме PDF'}</bdi>
+          </span>
+          <button
+            type="button"
+            aria-label="Убрать файл и очистить резюме"
+            title="Убрать файл и очистить резюме"
+            disabled={busy}
+            onClick={clearUpload}
+            className="size-9 shrink-0 border-0! bg-transparent! p-0! text-emerald-900! hover:bg-emerald-100!"
+          >
+            <X aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {busy && <button onClick={cancel}>Отменить импорт</button>}
       {error && <p role="alert">{error}</p>}
       <dialog

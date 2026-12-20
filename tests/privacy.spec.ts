@@ -34,8 +34,13 @@ for (const [index, provider] of ['posthog', 'vercel', 'preview', 'off'].entries(
     })
     await page.goto(base + '/?secretURL#secretHash')
     await page.getByRole('textbox', { name: 'Имя' }).fill('secretCV')
-    expect(requests).toEqual([])
-    if (index < 2) await page.getByRole('button', { name: 'Разрешить' }).click()
+    if (provider === 'posthog') {
+      await expect.poll(() => bodies.join(' ')).toContain('app_opened')
+      await expect(page.getByText('Разрешить')).toHaveCount(0)
+    } else {
+      expect(requests).toEqual([])
+      if (provider === 'vercel') await page.getByRole('button', { name: 'Разрешить' }).click()
+    }
     await page.locator('input[type=file]').setInputFiles({
       name: 'secretFile.pdf',
       mimeType: 'application/pdf',
@@ -67,6 +72,25 @@ for (const [index, provider] of ['posthog', 'vercel', 'preview', 'off'].entries(
     if (!index) expect(events).not.toMatch(/current_url|referrer|initial_|session_id|pathname/)
     else expect(events).toContain('pageview')
     await page.getByLabel('Настройки').click()
+    if (provider === 'posthog') {
+      await expect(page.getByText('Статистика · PostHog EU')).toBeVisible()
+      await expect(page.getByText('Отказаться')).toHaveCount(0)
+      const ids = () =>
+        bodies.flatMap((body) => JSON.parse(body).batch).map((event) => event.properties.distinct_id)
+      const first = ids()[0]
+      expect(first).toBeTruthy()
+      expect(new Set(ids()).size).toBe(1)
+      await page.reload()
+      await expect.poll(() => ids().at(-1)).not.toBe(first)
+      expect(
+        await page.evaluate(() =>
+          Object.keys(localStorage).filter((key) =>
+            /posthog|resume-tailor:(analytics|visitor)/i.test(key),
+          ),
+        ),
+      ).toEqual([])
+      return
+    }
     await page.getByRole('button', { name: 'Отказаться' }).click()
     await page.getByRole('button', { name: 'Закрыть' }).click()
     const count = requests.length
@@ -105,7 +129,10 @@ test('Три посетителя', async ({ browser }) => {
       await expect.poll(() => events).toContain('resume_ready')
     }
     if (!index) {
-      await page.getByRole('button', { name: 'Сохранить резюме', exact: true }).click()
+      await page
+        .locator('.library')
+        .getByRole('button', { name: 'Сохранить резюме', exact: true })
+        .click()
       await page.getByRole('link', { name: 'Сравнить с вакансией' }).click()
       await page.getByLabel('Описание вакансии').fill('Flutter')
       await page.getByText('Сравнить', { exact: true }).click()
@@ -134,7 +161,6 @@ test('Три посетителя', async ({ browser }) => {
 test('Блокировка статистики не блокирует экспорт', async ({ page }) => {
   await page.route('**/stats.html', (route) => route.abort())
   await page.goto('http://127.0.0.1:4180/')
-  await page.getByRole('button', { name: 'Разрешить' }).click()
   await page.getByRole('textbox', { name: 'Имя' }).fill('Alex Morgan')
   await page.getByRole('textbox', { name: 'О себе / Summary' }).fill('Flutter')
   await page.getByRole('button', { name: 'Сохранить резюме', exact: true }).click()

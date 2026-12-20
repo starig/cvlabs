@@ -1,3 +1,4 @@
+import { jobDates } from '../domain/resume/period'
 import { commaList } from '../domain/resume/skills'
 import { safeHref } from '../domain/resume/links'
 import { Document, Page, Text, Link, Font, pdf } from '@react-pdf/renderer'
@@ -61,7 +62,7 @@ export function renderPdf(doc: ResumeDocument, language: 'ru' | 'en') {
       id: job.id,
       company: job.company.trim(),
       companyUrl: job.companyUrl,
-      title: [job.position, job.dates].filter((value) => value.trim()).join(' | '),
+      title: [job.position, jobDates(job, language)].filter((value) => value.trim()).join(' | '),
       bullets: job.bullets.filter((item) => item.text.trim()),
     }))
     .filter((job) => job.company || job.title || job.bullets.length)

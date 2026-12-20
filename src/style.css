@@ -126,6 +126,18 @@ select {
   font-weight: 550;
   color: #363950;
 }
+select {
+  appearance: none;
+  padding-right: 8px;
+  /* Reserve space for the arrow outside the label's padding. */
+  border: 0;
+  border-right: 24px solid transparent;
+  box-shadow: 0 0 0 1px var(--border);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23363950' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-origin: border-box;
+  background-position: right 8px center;
+  background-repeat: no-repeat;
+}
 button:hover,
 button[aria-pressed='true'],
 button[data-state='active'] {
@@ -346,12 +358,6 @@ dialog.wide {
   }
   nav button {
     font-size: 13px;
-  }
-  nav button svg:first-child:not(:last-child) {
-    display: none;
-  }
-  nav button:first-of-type svg {
-    display: none;
   }
   nav {
     min-height: 64px;
