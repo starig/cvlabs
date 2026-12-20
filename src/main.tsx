@@ -2,7 +2,7 @@ import { loadLibrary } from './app/library'
 import { BrowserAnalytics, permission, mode } from './adapters/analytics'
 import { analyticsEnabled } from './app/store'
 import { storage } from './adapters/storage'
-import { restore, unavailable } from './app/store'
+import { restore, restoreAutosave, unavailable } from './app/store'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Provider } from 'react-redux'
@@ -12,8 +12,9 @@ import './style.css'
 const store = createAppStore(new BrowserAnalytics())
 async function start() {
   try {
-    const saved = await storage.load()
-    if (saved) store.dispatch(restore(saved))
+    const { enabled, draft } = await storage.load()
+    store.dispatch(restoreAutosave(enabled))
+    if (draft) store.dispatch(restore(draft))
   } catch {
     store.dispatch(unavailable())
   }

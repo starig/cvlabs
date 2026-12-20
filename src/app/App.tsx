@@ -1,6 +1,6 @@
 import { ConfirmationProvider } from '../components/ui/confirmation'
 import { useEffect, useState, type MouseEvent } from 'react'
-import { Files, ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import { Settings } from '../features/Settings'
 import { EditorPage } from '../features/EditorPage'
 import { ComparisonPage } from '../features/ComparisonPage'
@@ -41,9 +41,7 @@ function Workspace() {
       <header>
         <nav aria-label="Основная навигация">
           <b className="flex items-center gap-2">
-            <span className="logo">
-              <Files />
-            </span>
+            <img className="logo" src="/favicon.svg" width="38" height="38" alt="" />
             {name}
           </b>
           <div className="routes">

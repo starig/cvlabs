@@ -19,6 +19,7 @@ import { noop, schema, type Metric, type AnalyticsClient } from '../adapters/eve
 import { demo } from '../data/demo'
 import { z } from 'zod'
 export const restore = createAction<Saved>('restore')
+export const restoreAutosave = createAction<boolean>('restoreAutosave')
 export const saving = createAction<boolean>('saving')
 export const language = createAction<'ru' | 'en'>('language')
 export const unavailable = createAction('unavailable')
@@ -246,7 +247,7 @@ const preferences = createSlice({
   initialState: {
     clearing: false,
     analyticsEnabled: false,
-    save: false,
+    save: true,
     language: 'en' as 'ru' | 'en',
     warning: false,
   },
@@ -259,6 +260,9 @@ const preferences = createSlice({
       })
       .addCase(language, (state, action) => {
         state.language = action.payload
+      })
+      .addCase(restoreAutosave, (state, action) => {
+        state.save = action.payload
       })
       .addCase(saving, (state, action) => {
         state.save = action.payload
@@ -389,15 +393,17 @@ export function createAppStore(
     effect: async (action, api) => {
       api.cancelActiveListeners()
       const state = api.getState()
-      if (!state.preferences.save && !erase.match(action) && !saving.match(action)) return
-      if (state.preferences.save && !isAnyOf(saving, saveDocument, removeDocument)(action))
-        await api.delay(180)
+      if (!isAnyOf(erase, saving)(action)) {
+        if (!state.preferences.save) return
+        if (!isAnyOf(saveDocument, removeDocument)(action)) await api.delay(180)
+      }
       writes = writes
-        .then(() =>
-          state.preferences.save
-            ? persistence.write(snapshot(state))
-            : persistence.clear(erase.match(action)),
-        )
+        .then(async () => {
+          if (erase.match(action)) return persistence.clear(true)
+          if (!state.preferences.save) return persistence.clear()
+          await persistence.write(snapshot(state))
+          if (saving.match(action)) persistence.enableAutosave()
+        })
         .catch(() => {
           api.dispatch(unavailable())
         })

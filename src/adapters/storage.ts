@@ -77,17 +77,20 @@ export const storage = {
     await documents().put(entries.parse(items), 'library')
   },
   async load() {
-    if (localStorage.getItem(key) !== 'yes') return
+    if (localStorage.getItem(key) === 'no') return { enabled: false }
     const value = await documents().get('active')
-    return value ? saved.parse(value) : undefined
+    return { enabled: true, draft: value ? saved.parse(value) : undefined }
+  },
+  enableAutosave() {
+    localStorage.setItem(key, 'yes')
   },
   async write(value: Saved) {
     await documents().put(saved.parse(value), 'active')
-    localStorage.setItem(key, 'yes')
   },
   async clear(all = false) {
     try {
-      localStorage.removeItem(key)
+      if (all) localStorage.removeItem(key)
+      else localStorage.setItem(key, 'no')
     } finally {
       if (all) await documents().clear()
       else await documents().delete('active')

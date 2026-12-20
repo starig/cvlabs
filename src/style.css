@@ -37,7 +37,6 @@ nav b {
   letter-spacing: -0.7px;
   margin-right: auto;
 }
-.logo,
 i {
   display: inline-grid;
   place-items: center;
@@ -47,17 +46,12 @@ i {
   background: #eeebff;
   color: var(--brand);
 }
-.logo {
-  background: var(--brand);
-  color: white;
-}
 svg {
   width: 18px;
   height: 18px;
   flex: none;
 }
-i svg,
-.logo svg {
+i svg {
   width: 22px;
   height: 22px;
 }
