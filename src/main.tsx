@@ -18,6 +18,7 @@ async function start() {
   }
   if (mode !== 'off' && permission() === 'yes') store.dispatch(consent(true))
   createRoot(document.getElementById('root')!).render(
+      //change
     <StrictMode>
       <Provider store={store}>
         <App />
