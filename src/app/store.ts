@@ -1,3 +1,4 @@
+import { library, loadLibrary, saveDocument, removeDocument, writeFinished } from './library'
 import { storage, snapshot, type Saved } from '../adapters/storage'
 import type { DocumentChange } from '../domain/resume/changes'
 import { parseResume } from '../domain/resume/parse'
@@ -22,14 +23,20 @@ export const saving = createAction<boolean>('saving')
 export const language = createAction<'ru' | 'en'>('language')
 export const unavailable = createAction('unavailable')
 export const erase = createAction('erase')
+const erased = createAction('erased')
 export const example = createAction('example')
 export const compare = createAction<string>('compare')
 export const flush = createAction<'resume' | 'vacancy'>('flush')
 export const metric = createAction<{ id: string; event: Metric }>('metric')
 export const consent = createAction<boolean>('consent')
-export const profile = createAction<{ doc: ResumeDocument; source: 'text' | 'manual' | 'pdf' }>(
-  'profile',
-)
+export const selectForComparison = createAction<string>('selectForComparison')
+export const adapt = createAction('adapt')
+export const profile = createAction<{
+  doc: ResumeDocument
+  source: 'text' | 'manual' | 'pdf' | 'saved'
+  id?: string
+  demo?: boolean
+}>('profile')
 export const edit = createAction<ResumeDocument>('edit')
 export const changed = createAction<{ doc: ResumeDocument; change: DocumentChange }>('changed')
 export const undo = createAction<ResumeDocument>('undo')
@@ -41,15 +48,18 @@ const resume = createSlice({
   name: 'resume',
   initialState: {
     session: 0,
-    structured: false,
+    editingId: '',
+    dirty: false,
+    structured: true,
     current: empty,
     base: empty,
-    source: 'text' as 'text' | 'manual' | 'pdf' | 'saved',
+    source: 'manual' as 'text' | 'manual' | 'pdf' | 'saved',
     demo: false,
     version: 0,
   },
   reducers: {
     text(state, { payload }: PayloadAction<string>) {
+      state.structured = false
       state.current = { ...empty, raw: payload }
       state.base = state.current
       state.source = 'text'
@@ -59,25 +69,55 @@ const resume = createSlice({
   extraReducers: (builder) =>
     builder
       .addCase(restore, (state, { payload }) => {
-        state.base = payload.base
-        state.current = payload.current
-        state.structured = payload.structured
+        state.editingId = payload.editingId ?? ''
+        state.dirty = payload.editingId
+          ? JSON.stringify(payload.current) !== JSON.stringify(payload.base)
+          : !!serialize(payload.current).resumeText.trim()
+        state.base = payload.structured ? payload.base : parseResume(payload.base.raw)
+        state.current = payload.structured ? payload.current : parseResume(payload.current.raw)
+        state.structured = true
         state.source = 'saved'
         state.demo = payload.demo
       })
+      .addCase(loadLibrary, (state, { payload }) => {
+        const latest = payload.at(-1)
+        if (!latest || state.source === 'saved' || state.dirty) return
+        state.base = latest.doc
+        state.current = latest.doc
+        state.editingId = latest.id
+        state.source = 'saved'
+        state.demo = latest.demo
+        state.version++
+      })
+      .addCase(saveDocument, (state, { payload }) => {
+        state.base = payload.doc
+        state.editingId = payload.id
+        state.dirty = false
+      })
+      .addCase(removeDocument, (state, { payload }) => {
+        if (state.editingId === payload) {
+          state.editingId = ''
+          state.dirty = true
+        }
+      })
       .addCase(profile, (state, { payload }) => {
+        state.editingId = payload.id ?? ''
+        state.dirty = payload.source === 'pdf'
+        state.session++
         state.base = payload.doc
         state.current = payload.doc
         state.structured = true
         state.version++
         state.source = payload.source
-        state.demo = false
+        state.demo = payload.demo ?? false
       })
       .addCase(changed, (state, { payload }) => {
+        state.dirty = true
         state.current = payload.doc
         state.version++
       })
       .addCase(undo, (state, { payload }) => {
+        state.dirty = true
         state.current = payload
         state.version++
       })
@@ -86,15 +126,18 @@ const resume = createSlice({
         state.version++
       })
       .addCase(reset, (state) => {
+        state.dirty = false
         state.current = state.base
         state.version++
       })
       .addCase(restart, (state) => {
+        state.dirty = false
         state.current = state.base
         state.version++
         state.source = 'saved'
       })
       .addCase(edit, (state, { payload }) => {
+        state.dirty = true
         state.current = payload
         state.version++
       })
@@ -108,8 +151,10 @@ const resume = createSlice({
       })
       .addCase(example, (state) => {
         state.session++
-        state.structured = false
-        state.current = { ...empty, raw: demo.resumeText }
+        state.structured = true
+        state.editingId = ''
+        state.dirty = false
+        state.current = parseResume(demo.resumeText)
         state.base = state.current
         state.demo = true
         state.version++
@@ -143,6 +188,7 @@ export const { jobText } = vacancy.actions
 const analysis = createSlice({
   name: 'analysis',
   initialState: {
+    selectedId: '',
     active: false,
     pending: false,
     version: 0,
@@ -169,14 +215,24 @@ const analysis = createSlice({
         state.reports = null
         state.version++
       })
-      .addCase(example, (state) => {
+      .addCase(selectForComparison, (state, { payload }) => {
+        state.selectedId = payload
         state.active = false
         state.pending = false
+        state.error = ''
+        state.reports = null
+        state.version++
+      })
+      .addMatcher(isAnyOf(profile, removeDocument, saveDocument, example, adapt), (state, action) => {
+        state.selectedId = ''
+        state.active = example.match(action) || adapt.match(action)
+        state.pending = state.active
+        state.error = ''
         state.reports = null
         state.version++
       })
       .addMatcher(
-        isAnyOf(compare, changed, undo, reset, saveBase, edit, profile, text, jobText),
+        isAnyOf(compare, changed, undo, reset, saveBase, edit, text, jobText),
         (state, action) => {
           if (compare.match(action)) state.active = true
           state.pending = state.active
@@ -187,7 +243,13 @@ const analysis = createSlice({
 })
 const preferences = createSlice({
   name: 'preferences',
-  initialState: { consent: false, save: false, language: 'en' as 'ru' | 'en', warning: false },
+  initialState: {
+    clearing: false,
+    consent: false,
+    save: false,
+    language: 'en' as 'ru' | 'en',
+    warning: false,
+  },
   reducers: {},
   extraReducers: (builder) =>
     builder
@@ -201,6 +263,12 @@ const preferences = createSlice({
       .addCase(saving, (state, action) => {
         state.save = action.payload
         state.warning = false
+      })
+      .addCase(erase, (state) => {
+        state.clearing = true
+      })
+      .addCase(erased, (state) => {
+        state.clearing = false
       })
       .addCase(unavailable, (state) => {
         state.warning = true
@@ -228,12 +296,13 @@ const editor = createSlice({
       .addCase(jobText, (state) => {
         state.rejected = []
       })
-      .addMatcher(isAnyOf(example, restart, profile, reset, saveBase), (state) => {
+      .addMatcher(isAnyOf(example, restart, profile, reset, saveBase, saveDocument), (state) => {
         state.history = []
         state.rejected = []
       }),
 })
 const reducer = combineReducers({
+  library: library.reducer,
   resume: resume.reducer,
   vacancy: vacancy.reducer,
   preferences: preferences.reducer,
@@ -247,8 +316,13 @@ export function issue(value: string) {
     return value.trim() ? 'Превышен лимит в 100 000 символов' : 'Введите текст'
   return /^(https?:\/\/|www\.)\S+$/i.test(value.trim()) ? 'Вставьте описание вместо ссылки' : ''
 }
+export const selectedDocument = (state: RootState) =>
+  state.library.items.find((item) => item.id === state.analysis.selectedId)
 export const ready = createSelector(
-  [(state: RootState) => state.resume.current, (state: RootState) => state.vacancy.text],
+  [
+    (state: RootState) => selectedDocument(state)?.doc ?? state.resume.current,
+    (state: RootState) => state.vacancy.text,
+  ],
   (doc, job) => ({ resume: issue(serialize(doc).resumeText), vacancy: issue(job) }),
 )
 export const lastChange = (state: RootState) => state.editor.history.at(-1)
@@ -278,8 +352,26 @@ export function createAppStore(
   const listener = createListenerMiddleware<RootState>()
   let writes = Promise.resolve()
   listener.startListening({
+    matcher: isAnyOf(saveDocument, removeDocument, erase),
+    effect: async (action, api) => {
+      api.cancelActiveListeners()
+      if (erase.match(action)) return
+      const items = api.getState().library.items
+      let ok = true
+      writes = writes
+        .then(() => persistence.saveLibrary(items))
+        .catch(() => {
+          ok = false
+        })
+      await writes
+      if (!api.signal.aborted) api.dispatch(writeFinished(ok))
+    },
+  })
+  listener.startListening({
     matcher: isAnyOf(
       saving,
+      saveDocument,
+      removeDocument,
       erase,
       language,
       compare,
@@ -298,13 +390,19 @@ export function createAppStore(
       api.cancelActiveListeners()
       const state = api.getState()
       if (!state.preferences.save && !erase.match(action) && !saving.match(action)) return
-      if (state.preferences.save && !saving.match(action)) await api.delay(180)
+      if (state.preferences.save && !isAnyOf(saving, saveDocument, removeDocument)(action))
+        await api.delay(180)
       writes = writes
-        .then(() => (state.preferences.save ? persistence.write(snapshot(state)) : persistence.clear()))
+        .then(() =>
+          state.preferences.save
+            ? persistence.write(snapshot(state))
+            : persistence.clear(erase.match(action)),
+        )
         .catch(() => {
           api.dispatch(unavailable())
         })
       await writes
+      if (erase.match(action)) api.dispatch(erased())
     },
   })
   const seen = new Set<string>()
@@ -324,7 +422,11 @@ export function createAppStore(
     if (ready(state)[field]) return
     if (!flags[field]) {
       flags[field] = true
-      if (field === 'resume') send({ name: 'resume_ready', props: { source: state.resume.source } })
+      if (field === 'resume')
+        send({
+          name: 'resume_ready',
+          props: { source: state.analysis.selectedId ? 'saved' : state.resume.source },
+        })
       else send({ name: 'vacancy_entered', props: { method: state.vacancy.method } })
     }
     if (
@@ -377,7 +479,11 @@ export function createAppStore(
         order.clear()
         flags.resume = flags.vacancy = flags.together = false
       }
-      if (state.resume.demo) return
+      if (selectedDocument(state)?.demo ?? state.resume.demo) return
+      if (saveDocument.match(action) || (selectForComparison.match(action) && action.payload)) {
+        order.add('resume')
+        check(state, 'resume')
+      }
       if (changed.match(action) && api.getOriginalState().resume.current !== state.resume.current)
         send({ name: 'recommendation_applied', props: { kind: action.payload.change.kind } })
       if (
@@ -408,7 +514,7 @@ export function createAppStore(
           check(state, field)
         }
       }
-      if (profile.match(action)) {
+      if (profile.match(action) && !ready(state).resume) {
         order.add('resume')
         if (order.values().next().value === 'vacancy') check(state, 'vacancy')
         check(state, 'resume')
@@ -425,12 +531,17 @@ export function createAppStore(
         api.cancelActiveListeners()
         await api.delay(800)
         const state = api.getState()
-        if (state.preferences.consent && !state.resume.demo) check(state, field)
+        if (state.preferences.consent && !(selectedDocument(state)?.demo ?? state.resume.demo))
+          check(state, field)
       },
     })
   listener.startListening({
     matcher: isAnyOf(
       text,
+      selectForComparison,
+      saveDocument,
+      removeDocument,
+      adapt,
       jobText,
       compare,
       example,
@@ -456,8 +567,12 @@ export function createAppStore(
       else await api.delay(300)
       const input = (doc: ResumeDocument) => ({ ...serialize(doc), vacancyText: state.vacancy.text })
       try {
+        const selected = selectedDocument(state)?.doc
         const reports = await compute(
-          { current: input(state.resume.current), base: input(state.resume.base) },
+          {
+            current: input(selected ?? state.resume.current),
+            base: input(selected ?? state.resume.base),
+          },
           api.signal,
         )
         if (api.signal.aborted || version !== api.getState().analysis.version) return
@@ -490,6 +605,9 @@ export function createAppStore(
       if (state && erase.match(action)) {
         const cleared = reducer(undefined, action)
         return { ...cleared, resume: { ...cleared.resume, session: state.resume.session + 1 } }
+      }
+      if (state && restart.match(action) && state.analysis.selectedId) {
+        return { ...reducer(state, action), resume: state.resume, editor: state.editor }
       }
       return reducer(state, action)
     },

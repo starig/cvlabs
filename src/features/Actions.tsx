@@ -1,3 +1,4 @@
+import { useConfirmation } from '../components/ui/confirmation'
 import { useState } from 'react'
 import { apply, readValue, makeChange } from '../domain/resume/changes'
 import type { Recommendation } from '../domain/analysis'
@@ -10,10 +11,10 @@ import {
   undo,
   reset,
   restart,
-  saveBase,
 } from '../app/store'
 import { Field } from './Form'
 export function Suggestion({ proposal }: { proposal: Recommendation }) {
+  const ask = useConfirmation()
   const dispatch = useAppDispatch()
   const { current, version } = useAppSelector((state) => state.resume)
   const hidden = useAppSelector((state) => state.editor.rejected.includes(proposal.id))
@@ -63,9 +64,17 @@ export function Suggestion({ proposal }: { proposal: Recommendation }) {
         <button
           className="primary"
           disabled={!change || !next || next === current}
-          onClick={() => {
+          onClick={async () => {
             if (!change || !next || next === current) return
-            if (kind === 'skill' && !confirm('Подтверждаете, что владеете навыком? ' + after)) return
+            if (
+              kind === 'skill' &&
+              !(await ask({
+                title: 'Добавить навык?',
+                description: 'Подтвердите, что владеете навыком «' + after + '».',
+                action: 'Добавить',
+              }))
+            )
+              return
             dispatch(changed({ doc: next, change }))
           }}
         >
@@ -78,6 +87,7 @@ export function Suggestion({ proposal }: { proposal: Recommendation }) {
   )
 }
 export function Actions() {
+  const ask = useConfirmation()
   const dispatch = useAppDispatch(),
     last = useAppSelector(lastChange),
     doc = useAppSelector((state) => state.resume.current)
@@ -85,17 +95,21 @@ export function Actions() {
     <div className="flex flex-wrap gap-2 mb-4">
       {last && (
         <button
-          onClick={() => {
+          onClick={async () => {
             const current = readValue(doc, last)
             if (
               current !== last.after &&
-              !confirm(
-                'Поле изменено вручную. Сейчас: ' +
+              !(await ask({
+                title: 'Отменить ручные изменения?',
+                description:
+                  'Сейчас в поле «' +
                   current +
-                  '\nВернуть: ' +
+                  '».\nВернётся значение «' +
                   (last.before || 'пустое поле') +
-                  '? Отмена сохранит текущую версию.',
-              )
+                  '».',
+                action: 'Вернуть',
+                destructive: true,
+              }))
             )
               return
             dispatch(undo(apply(doc, last, true, true)))
@@ -105,17 +119,26 @@ export function Actions() {
         </button>
       )}
       <button
-        onClick={() => confirm('Вернуть исходный профиль и сбросить адаптацию?') && dispatch(reset())}
+        onClick={async () =>
+          (await ask({
+            title: 'Сбросить адаптацию?',
+            description: 'Резюме вернётся к исходной версии. Правки по вакансии пропадут.',
+            action: 'Сбросить',
+            destructive: true,
+          })) && dispatch(reset())
+        }
       >
         Сбросить
       </button>
       <button
-        onClick={() => confirm('Заменить базовый профиль текущей версией?') && dispatch(saveBase())}
-      >
-        Сохранить в профиль
-      </button>
-      <button
-        onClick={() => confirm('Очистить вакансию и начать с базового профиля?') && dispatch(restart())}
+        onClick={async () =>
+          (await ask({
+            title: 'Начать новый отклик?',
+            description: 'Вакансия будет очищена, а резюме вернётся к исходной версии.',
+            action: 'Начать заново',
+            destructive: true,
+          })) && dispatch(restart())
+        }
       >
         Новый отклик
       </button>

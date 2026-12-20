@@ -369,3 +369,222 @@ input[type='checkbox'] {
   width: 18px;
   accent-color: var(--brand);
 }
+.routes {
+  display: flex;
+  gap: 6px;
+  margin-right: auto;
+}
+.routes a {
+  font-size: 14px;
+  font-weight: 600;
+  color: #535977;
+  padding: 11px 14px;
+  border-radius: 10px;
+}
+.routes a:hover,
+.routes a[aria-current='page'] {
+  background: #eeebff;
+  color: var(--brand);
+}
+nav b {
+  margin-right: 22px;
+}
+.editor-layout,
+.comparison-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  align-items: start;
+  gap: 22px;
+}
+.comparison-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.editor-layout aside {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.library .drop {
+  padding: 16px 10px;
+  gap: 5px;
+}
+.profile-panel {
+  grid-column: 1;
+  grid-row: 1;
+}
+.profile-form h3 {
+  font-size: 18px;
+  font-weight: 660;
+  border-top: 1px solid var(--border);
+  margin: 14px 0 6px;
+  padding-top: 20px;
+}
+.profile-form label {
+  display: block;
+  min-width: 0;
+}
+.profile-form [data-empty='true'] {
+  background: #fffbed;
+  border-color: #e4c65c;
+}
+.profile-form [aria-invalid='true'],
+.comparison-layout textarea[aria-invalid='true'] {
+  border-color: #dc746a;
+  background: #fff4f3;
+}
+.profile-form :focus-visible,
+.comparison-layout textarea:focus-visible {
+  outline: 2px solid #806ef5;
+}
+.required-star {
+  color: #bd3226;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 18px;
+  margin-bottom: 8px;
+  color: #5a6078;
+  font-size: 13px;
+}
+.legend span:before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: #ffeced;
+  border: 1px solid #dc746a;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+.legend span + span:before {
+  background: #fff6d3;
+  border-color: #e4c65c;
+}
+.pdf-controls > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 0 16px;
+}
+.pdf-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pdf-buttons button {
+  flex: 1;
+  white-space: nowrap;
+  padding: 12px 9px;
+}
+.validation {
+  margin-top: 12px;
+  background: #fff3f1;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.validation p {
+  color: #a13027;
+  font-size: 13px;
+}
+dialog.review[open] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  max-height: 90dvh;
+}
+.review-content {
+  overflow: auto;
+  min-height: 0;
+  padding: 24px;
+  overscroll-behavior: contain;
+}
+.review-content > p {
+  margin-bottom: 16px;
+}
+.review-content pre {
+  background: #f6f7fb;
+  padding: 14px;
+  border-radius: 12px;
+  word-break: break-word;
+}
+.review-actions {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 16px 24px;
+  gap: 8px;
+  background: white;
+  border-top: 1px solid var(--border);
+}
+.review-actions p {
+  color: #a13027;
+  flex: 1 1 160px;
+}
+.report-empty {
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  padding: 60px 8px;
+  gap: 12px;
+}
+.report-empty h2 {
+  margin-bottom: 0;
+}
+.comparison-layout select {
+  max-width: 100%;
+}
+@media (max-width: 900px) {
+  .editor-layout,
+  .comparison-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor-layout aside,
+  .profile-panel {
+    grid-column: 1;
+    grid-row: auto;
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  .routes {
+    order: 5;
+    width: 100%;
+    justify-content: center;
+  }
+  .routes a {
+    text-align: center;
+    flex: 1;
+    padding: 9px 2px;
+    font-size: 13px;
+  }
+  nav b {
+    margin-right: auto;
+  }
+  .review-content,
+  .review-actions {
+    padding: 14px;
+  }
+  .review-actions button {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .review-actions p {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .review-content pre {
+    max-height: 22vh;
+  }
+}

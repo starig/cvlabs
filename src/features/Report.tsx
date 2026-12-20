@@ -30,7 +30,7 @@ function Filter({
     </select>
   )
 }
-export function Report() {
+export function Report({ readOnly = false }: { readOnly?: boolean }) {
   const { reports, pending, error } = useAppSelector((state) => state.analysis)
   const version = useAppSelector((state) => state.resume.version)
   const diff = useAppSelector(delta)
@@ -55,7 +55,7 @@ export function Report() {
         <p>
           {pending
             ? 'Оценка устарела, идёт пересчёт…'
-            : diff !== null
+            : !readOnly && diff !== null
               ? 'Исходно ' +
                 base.coveragePercent +
                 '% · Изменение ' +
@@ -98,7 +98,8 @@ export function Report() {
           ))}
           <p>{row.reason}</p>
           {row.skillsOnly && <p>Только в навыках. Опыт в проекте не подтверждён.</p>}
-          {!pending &&
+          {!readOnly &&
+            !pending &&
             (proposals.get(row.requirement.requirementId) ?? []).map((item) => (
               <Suggestion key={item.id + version} proposal={item} />
             ))}{' '}

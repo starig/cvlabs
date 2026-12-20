@@ -1,3 +1,4 @@
+import { loadLibrary } from './app/library'
 import { BrowserAnalytics, permission, mode } from './adapters/analytics'
 import { consent } from './app/store'
 import { storage } from './adapters/storage'
@@ -16,9 +17,13 @@ async function start() {
   } catch {
     store.dispatch(unavailable())
   }
+  try {
+    store.dispatch(loadLibrary(await storage.library()))
+  } catch {
+    store.dispatch(unavailable())
+  }
   if (mode !== 'off' && permission() === 'yes') store.dispatch(consent(true))
   createRoot(document.getElementById('root')!).render(
-      //change
     <StrictMode>
       <Provider store={store}>
         <App />

@@ -10,18 +10,31 @@ export function Field({
   onChange,
   long = false,
   placeholder,
+  required = false,
+  invalid = false,
 }: {
   label: string
   value: string
   onChange: (text: string) => void
   long?: boolean
   placeholder?: string
+  required?: boolean
+  invalid?: boolean
 }) {
   const Control = long ? 'textarea' : 'input'
   return (
     <label>
       {label}
+      {required && (
+        <span aria-hidden="true" className="required-star">
+          {' '}
+          *
+        </span>
+      )}
       <Control
+        required={required}
+        aria-invalid={invalid || (required && !value.trim())}
+        data-empty={!value.trim()}
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -121,13 +134,13 @@ function LinkField({
     <>
       <Field
         label={company ? 'Сайт компании (необязательно)' : 'Адрес ссылки'}
+        required={!company}
+        invalid={!!url.trim() && !href}
         placeholder="https://example.com"
         value={url}
         onChange={update}
       />
-      {url.trim() && !href && (
-        <p role="alert">Введите адрес сайта{company ? '' : ' или ссылку mailto: либо tel:'}.</p>
-      )}
+
       {href && text.trim() && (
         <a
           className="inline-flex items-center gap-1 text-indigo-700 underline mb-2"
@@ -151,6 +164,7 @@ export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: Resum
     return (
       <Field
         label={label}
+        required={key === 'name'}
         value={doc[key]}
         long={long}
         onChange={(value) => change({ ...doc, [key]: value })}
@@ -158,9 +172,15 @@ export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: Resum
     )
   }
   return (
-    <div className="grid gap-2 min-w-0">
-      {field('name', 'Имя')}
-      {field('role', 'Целевая роль')}
+    <div className="profile-form grid gap-2 min-w-0">
+      <div className="legend">
+        <span>Обязательное поле</span>
+        <span>Необязательное поле</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {field('name', 'Имя')}
+        {field('role', 'Целевая роль')}
+      </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <Field
           label="Местоположение"
@@ -197,6 +217,7 @@ export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: Resum
         render={(link, set) => (
           <>
             <Field
+              required
               label="Текст ссылки"
               placeholder="Personal Website"
               value={link.text}
@@ -206,6 +227,7 @@ export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: Resum
           </>
         )}
       />
+      <h3>О себе и навыки</h3>
       {field('summary', 'О себе / Summary', true)}
       <Tabs
         value={doc.skillMode}
@@ -258,6 +280,7 @@ export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: Resum
           </p>
         </TabsContent>
       </Tabs>
+      <h3>Опыт работы</h3>
       <List
         label="Место работы"
         items={doc.jobs}
@@ -273,6 +296,7 @@ export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: Resum
         render={(job, set) => (
           <>
             <Field
+              required={!!job.companyUrl.trim()}
               label="Компания"
               value={job.company}
               onChange={(company) => set({ ...job, company })}
@@ -297,6 +321,7 @@ export function Form({ doc, change }: { doc: ResumeDocument; change: (doc: Resum
           </>
         )}
       />
+      <h3>Образование и дополнения</h3>
       {field('education', 'Образование', true)}
       <Items
         label="Дополнительный раздел"

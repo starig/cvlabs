@@ -33,7 +33,7 @@ for (const [index, provider] of ['posthog', 'vercel', 'preview', 'off'].entries(
       return route.fulfill({ json: { status: 1 }, headers: { 'Access-Control-Allow-Origin': '*' } })
     })
     await page.goto(base + '/?secretURL#secretHash')
-    await page.getByLabel('Описание вакансии').fill('Flutter secretJob')
+    await page.getByRole('textbox', { name: 'Имя' }).fill('secretCV')
     expect(requests).toEqual([])
     if (index < 2) await page.getByRole('button', { name: 'Разрешить' }).click()
     await page.locator('input[type=file]').setInputFiles({
@@ -42,7 +42,10 @@ for (const [index, provider] of ['posthog', 'vercel', 'preview', 'off'].entries(
       buffer: Buffer.from('broken'),
     })
     await expect(page.getByRole('alert')).toBeVisible()
-    await page.getByLabel('Текст резюме').fill('secretCV Flutter')
+    await page.getByRole('textbox', { name: 'О себе / Summary' }).fill('Flutter')
+    await page.getByRole('button', { name: 'Сохранить резюме', exact: true }).click()
+    await page.getByRole('link', { name: 'Сравнить с вакансией' }).click()
+    await page.getByLabel('Описание вакансии').fill('Flutter secretJob')
     await page.getByText('Сравнить', { exact: true }).click()
     await expect(page.locator('strong')).toHaveText('100%')
     if (index >= 2) {
@@ -102,9 +105,12 @@ test('Три посетителя', async ({ browser }) => {
       await expect.poll(() => events).toContain('resume_ready')
     }
     if (!index) {
+      await page.getByRole('button', { name: 'Сохранить резюме', exact: true }).click()
+      await page.getByRole('link', { name: 'Сравнить с вакансией' }).click()
       await page.getByLabel('Описание вакансии').fill('Flutter')
       await page.getByText('Сравнить', { exact: true }).click()
       await expect(page.locator('strong')).toHaveText('100%')
+      await page.getByRole('link', { name: 'Редактор резюме' }).click()
       for (let count = 0; count < 2; count++) {
         const download = page.waitForEvent('download')
         await page.getByRole('button', { name: 'Скачать PDF' }).click()
@@ -129,10 +135,14 @@ test('Блокировка статистики не блокирует эксп
   await page.route('**/stats.html', (route) => route.abort())
   await page.goto('http://127.0.0.1:4180/')
   await page.getByRole('button', { name: 'Разрешить' }).click()
-  await page.getByLabel('Текст резюме').fill('Alex Morgan\nSkills: Flutter')
+  await page.getByRole('textbox', { name: 'Имя' }).fill('Alex Morgan')
+  await page.getByRole('textbox', { name: 'О себе / Summary' }).fill('Flutter')
+  await page.getByRole('button', { name: 'Сохранить резюме', exact: true }).click()
+  await page.getByRole('link', { name: 'Сравнить с вакансией' }).click()
   await page.getByLabel('Описание вакансии').fill('Flutter')
   await page.getByText('Сравнить', { exact: true }).click()
   await expect(page.locator('strong')).toHaveText('100%')
+  await page.getByRole('link', { name: 'Редактор резюме' }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Скачать PDF' }).click()
   await download

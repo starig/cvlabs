@@ -1,12 +1,10 @@
-import { linkProblem } from '../domain/resume/links'
+import { pdfIssues } from '../domain/resume/validation'
 import { useEffect, useRef, useState } from 'react'
-import { useAppSelector, useAppDispatch, language, metric, ready } from '../app/store'
+import { useAppSelector, useAppDispatch, language, metric } from '../app/store'
 import { Download, FileSearch } from 'lucide-react'
-import { serialize } from '../domain/resume'
 export function Export() {
   const { current: doc, version } = useAppSelector((state) => state.resume),
-    lang = useAppSelector((state) => state.preferences.language),
-    problem = useAppSelector(ready).resume
+    lang = useAppSelector((state) => state.preferences.language)
   const dispatch = useAppDispatch()
   const [url, setUrl] = useState(''),
     [busy, setBusy] = useState(false),
@@ -26,21 +24,8 @@ export function Export() {
       .replace(/[^\p{L}\p{N}]+/gu, '_')
       .slice(0, 90)
       .replace(/^_|_$/g, '') || 'Resume'
-  const invalidLink = linkProblem(doc)
-  const valid =
-    !invalidLink &&
-    doc.name.trim() &&
-    serialize({
-      ...doc,
-      name: '',
-      contacts: '',
-      contactLinks: [],
-      location: '',
-      timezone: '',
-      languages: '',
-      role: '',
-    }).resumeText.trim() &&
-    !problem
+  const problems = pdfIssues(doc)
+  const valid = problems.length === 0
   useEffect(() => {
     setUrl('')
     setBusy(false)
@@ -107,7 +92,7 @@ export function Export() {
     }
   }
   return (
-    <div className="row mb-5">
+    <div className="pdf-controls">
       <label>
         Заголовки{' '}
         <select
@@ -118,7 +103,7 @@ export function Export() {
           <option value="ru">Русский</option>
         </select>
       </label>
-      <div className="flex flex-wrap gap-2">
+      <div className="pdf-buttons">
         <button disabled={!valid || busy} onClick={() => generate(false)}>
           <FileSearch />
           Предпросмотр
@@ -128,10 +113,12 @@ export function Export() {
           Скачать PDF
         </button>
       </div>
-      {invalidLink ? (
-        <p>{invalidLink}</p>
-      ) : (
-        !valid && <p>Для PDF заполните имя и хотя бы один раздел резюме в пределах лимита.</p>
+      {!valid && (
+        <div className="validation" aria-live="polite">
+          {problems.map((message) => (
+            <p key={message}>{message}</p>
+          ))}
+        </div>
       )}
       {busy && <p role="status">Создаём PDF…</p>}
       {error && <p role="alert">{error}</p>}

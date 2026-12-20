@@ -1,3 +1,4 @@
+import type { Entry } from '../app/library'
 import { parseSkillGroup } from '../domain/resume/skills'
 import Dexie from 'dexie'
 import { z } from 'zod'
@@ -34,7 +35,9 @@ const documentSchema = z
   .transform((doc) =>
     doc.skillMode === 'grouped' ? { ...doc, skills: doc.skills.map(parseSkillGroup) } : doc,
   )
+const entries = z.array(z.strictObject({ id, label: text, doc: documentSchema, demo: z.boolean() }))
 export const saved = z.strictObject({
+  editingId: id.optional(),
   base: documentSchema,
   current: documentSchema,
   structured: z.boolean(),
@@ -46,6 +49,7 @@ export type Saved = z.infer<typeof saved>
 export function snapshot(state: RootState): Saved {
   const { base, current, structured, demo } = state.resume
   return {
+    ...(state.resume.editingId ? { editingId: state.resume.editingId } : {}),
     base,
     current,
     structured,
@@ -57,22 +61,32 @@ export function snapshot(state: RootState): Saved {
 const key = 'resume-tailor:save'
 const database = new Dexie('resume-tailor')
 database.version(1).stores({ documents: '' })
-const table = database.table<Saved, string>('documents')
+function documents() {
+  if (!globalThis.indexedDB) throw new Error('IndexedDB unavailable')
+  return database.table<Saved | Entry[], string>('documents')
+}
 export const storage = {
+  async library() {
+    return entries.parse((await documents().get('library')) ?? [])
+  },
+  async saveLibrary(items: Entry[]) {
+    await documents().put(entries.parse(items), 'library')
+  },
   async load() {
     if (localStorage.getItem(key) !== 'yes') return
-    const value = await table.get('active')
+    const value = await documents().get('active')
     return value ? saved.parse(value) : undefined
   },
   async write(value: Saved) {
+    await documents().put(saved.parse(value), 'active')
     localStorage.setItem(key, 'yes')
-    await table.put(saved.parse(value), 'active')
   },
-  async clear() {
+  async clear(all = false) {
     try {
       localStorage.removeItem(key)
     } finally {
-      await table.clear()
+      if (all) await documents().clear()
+      else await documents().delete('active')
     }
   },
 }
