@@ -1,0 +1,12 @@
+node_modules
+dist*
+.idea
+.env*
+!.env.example
+test-results
+playwright-report
+.vercel
+*.pdf
+!tests/fixtures/*.pdf
+.DS_Store
+/docs
